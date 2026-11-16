@@ -1,0 +1,16 @@
+name = "readingllm"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Secrets (set with `wrangler secret put <NAME>`, or ./.dev.vars locally):
+#   ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY
+#   DEV_TOKEN        — if set, /v1/* requires `Authorization: Bearer <DEV_TOKEN>`
+#   JWT_SECRET       — M1, signs session tokens
+#   GOOGLE_CLIENT_ID — M1, audience check on Google access tokens
+
+# M1: uncomment once the database exists (`wrangler d1 create readingllm`)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "readingllm"
+# database_id = "<id from wrangler d1 create>"
