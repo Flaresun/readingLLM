@@ -48,12 +48,22 @@ export interface ContextEnvelope {
 export type Provider = "anthropic" | "openai" | "google";
 export type Effort = "low" | "medium" | "high" | "xhigh" | "max";
 
+/**
+ * How a model accepts extended thinking. Current frontier models take
+ * `{type:"adaptive"}`; Haiku 4.5 and older still take `{budget_tokens}` and
+ * reject adaptive outright.
+ */
+export type ThinkingMode = "adaptive" | "budget" | "none";
+
 export interface ModelInfo {
   id: string;
   provider: Provider;
   displayName: string;
   contextWindow: number;
   vision: boolean;
+  thinkingMode: ThinkingMode;
+  /** `output_config.effort` errors on models that don't support it. */
+  supportsEffort: boolean;
   /** USD per million tokens. */
   inputPricePerMTok: number;
   outputPricePerMTok: number;

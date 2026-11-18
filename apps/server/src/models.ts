@@ -8,6 +8,8 @@ export const MODELS: ModelInfo[] = [
   {
     id: "claude-opus-5",
     provider: "anthropic",
+    thinkingMode: "adaptive",
+    supportsEffort: true,
     displayName: "Claude Opus 5",
     contextWindow: 1_000_000,
     vision: true,
@@ -18,6 +20,8 @@ export const MODELS: ModelInfo[] = [
   {
     id: "claude-sonnet-5",
     provider: "anthropic",
+    thinkingMode: "adaptive",
+    supportsEffort: true,
     displayName: "Claude Sonnet 5",
     contextWindow: 1_000_000,
     vision: true,
@@ -28,6 +32,8 @@ export const MODELS: ModelInfo[] = [
   {
     id: "claude-haiku-4-5",
     provider: "anthropic",
+    thinkingMode: "budget",
+    supportsEffort: false,
     displayName: "Claude Haiku 4.5",
     contextWindow: 200_000,
     vision: true,
@@ -38,6 +44,8 @@ export const MODELS: ModelInfo[] = [
   {
     id: "claude-fable-5-1",
     provider: "anthropic",
+    thinkingMode: "adaptive",
+    supportsEffort: true,
     displayName: "Claude Fable 5.1",
     contextWindow: 1_000_000,
     vision: true,

@@ -1,3 +1,4 @@
 # Copy to .dev.vars (git-ignored) for `wrangler dev`.
+# Never put a real key in THIS file — it is tracked by git.
 ANTHROPIC_API_KEY=sk-ant-...
 DEV_TOKEN=local-dev-token

@@ -16,18 +16,30 @@ export async function* streamAnthropic(
   signal: AbortSignal,
 ): AsyncGenerator<StreamEvent> {
   const client = new Anthropic({ apiKey });
+  const maxTokens = req.maxTokens ?? 16_000;
+
+  // Thinking config is per-model: adaptive is rejected on Haiku 4.5 and older,
+  // which still take an explicit token budget (minimum 1024, and it must leave
+  // room under max_tokens). Below that headroom we simply omit thinking.
+  const MIN_BUDGET = 1024;
+  const thinking: Anthropic.Beta.Messages.BetaThinkingConfigParam | undefined =
+    model.thinkingMode === "adaptive"
+      ? // `summarized` is an explicit opt-in: the default ("omitted") shows the
+        // reader a long silent pause before the first visible token.
+        { type: "adaptive", display: "summarized" }
+      : model.thinkingMode === "budget" && maxTokens >= MIN_BUDGET * 2
+        ? { type: "enabled", budget_tokens: Math.min(8192, maxTokens - MIN_BUDGET) }
+        : undefined;
 
   const stream = client.beta.messages.stream(
     {
       model: req.model,
-      max_tokens: req.maxTokens ?? 16_000,
+      max_tokens: maxTokens,
       ...(req.system ? { system: req.system } : {}),
       messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
-      // Adaptive thinking is the only on-mode on current models. `summarized`
-      // is an explicit opt-in: the default ("omitted") would show the reader a
-      // long silent pause before the first visible token.
-      thinking: { type: "adaptive", display: "summarized" },
-      output_config: { effort: req.effort ?? "high" },
+      ...(thinking ? { thinking } : {}),
+      // `output_config.effort` errors outright on models that don't accept it.
+      ...(model.supportsEffort ? { output_config: { effort: req.effort ?? "high" } } : {}),
       // Server-side refusal fallback: on a policy decline the API re-runs the
       // request on a fallback model inside the same call, routed by category.
       betas: ["server-side-fallback-2026-07-01"],

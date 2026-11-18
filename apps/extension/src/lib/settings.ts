@@ -8,7 +8,7 @@ export interface Settings {
 const DEFAULTS: Settings = {
   apiBase: "http://localhost:8787",
   devToken: "",
-  model: "claude-opus-5",
+  model: "claude-haiku-4-5",
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -15,6 +15,23 @@ const app = new Hono<{ Bindings: Env }>();
 // The extension calls from its own chrome-extension:// origin.
 app.use("/v1/*", cors({ origin: "*", allowHeaders: ["Content-Type", "Authorization"] }));
 
+// Visiting the bare root is the first thing anyone tries, so make it say
+// something useful instead of 404.
+app.get("/", (c) =>
+  c.json({
+    service: "readingllm proxy",
+    endpoints: {
+      "GET /health": "liveness",
+      "GET /v1/models": "model registry (auth required)",
+      "POST /v1/chat": "SSE chat completion (auth required)",
+    },
+    authRequired: Boolean(c.env.DEV_TOKEN),
+    hint: c.env.DEV_TOKEN
+      ? "Send Authorization: Bearer <DEV_TOKEN> on /v1/* requests."
+      : "DEV_TOKEN is unset, so /v1/* is open. Fine for local work only.",
+  }),
+);
+
 app.get("/health", (c) => c.json({ ok: true, service: "readingllm" }));
 
 /** M1 replaces this with a Google-OAuth-derived session JWT. */
