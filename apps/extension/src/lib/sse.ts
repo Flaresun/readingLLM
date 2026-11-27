@@ -24,6 +24,20 @@ export async function* readSse<T>(response: Response): AsyncGenerator<T> {
     }
   }
 
+  if (buffer.trim()) {
+    for (const line of buffer.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        const payload = line.slice(5).trim();
+        if (payload) {
+          try {
+            yield JSON.parse(payload) as T
+          } catch (err) {
+            return
+          }
+        };
+      }
+  } 
+
   // TODO(human): flush whatever is left once the stream ends.
   // Goal: if the server's final frame arrives without its terminating blank
   //   line, the event in `buffer` must still be yielded instead of silently
