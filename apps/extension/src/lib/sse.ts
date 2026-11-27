@@ -23,4 +23,22 @@ export async function* readSse<T>(response: Response): AsyncGenerator<T> {
       }
     }
   }
+
+  // TODO(human): flush whatever is left once the stream ends.
+  // Goal: if the server's final frame arrives without its terminating blank
+  //   line, the event in `buffer` must still be yielded instead of silently
+  //   discarded. Losing it means losing `done`/`usage` — the events that clear
+  //   the panel's busy state — so the UI hangs with no error.
+  // Inputs/outputs: no new parameters. Read the `buffer` that survives the
+  //   `while` loop above and `yield` any complete event(s) still in it.
+  //   Yield order must stay first-in-first-out with the loop above.
+  // Concepts: TextDecoder's final flush (calling decode() with no arguments
+  //   emits any buffered partial multi-byte character); SSE frame vs line
+  //   structure; why a stream reader must not depend on the sender's framing.
+  // Edge cases: buffer empty (common — emit nothing, never throw); buffer is
+  //   only whitespace/newlines; buffer holds MORE than one frame; buffer holds
+  //   a genuinely truncated JSON payload (a half-written frame from a dropped
+  //   connection — this must not crash the caller); a trailing frame that has
+  //   no `data:` line at all (comments/heartbeats start with `:`).
+  // Hints available: ask for hint 1 / 2 / 3
 }

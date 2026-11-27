@@ -5,3 +5,6 @@ dist/
 .dev.vars
 .DS_Store
 apps/extension/dist/
+
+# Personal learning notes — kept local
+LEARNING_LOG.md
