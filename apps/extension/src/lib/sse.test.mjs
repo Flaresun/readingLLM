@@ -56,9 +56,12 @@ const CASES = [
     expect: { out: [{ t: "delta", text: "Hi" }, { t: "done", stopReason: "end_turn" }], threw: null },
   },
   {
-    name: "5. truncated final frame must not crash the caller",
+    // A truncated final frame must REPORT itself, not be swallowed. The events
+    // before it still have to arrive, and the caller must be able to tell the
+    // stream died — otherwise `done` never reaches the panel and the UI hangs.
+    name: "5. truncated final frame reports an error after yielding good events",
     chunks: ['data: {"t":"delta","text":"Hi"}\n\ndata: {"t":"del'],
-    expect: { out: [{ t: "delta", text: "Hi" }], threw: null },
+    expect: { out: [{ t: "delta", text: "Hi" }], threw: "any" },
   },
   {
     name: "6. empty stream yields nothing",
@@ -96,7 +99,9 @@ for (const c of CASES) {
   } else {
     got = await collect(c.chunks);
   }
-  const ok = JSON.stringify(got) === JSON.stringify(c.expect);
+  // "any" means "it threw something recognizable" — don't pin the class.
+  const seen = c.expect.threw === "any" && got.threw ? { ...got, threw: "any" } : got;
+  const ok = JSON.stringify(seen) === JSON.stringify(c.expect);
   if (ok) pass++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${c.name}`);
   if (!ok) {
