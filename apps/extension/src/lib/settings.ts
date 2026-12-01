@@ -1,14 +1,19 @@
 export interface Settings {
   apiBase: string;
-  /** M1 swaps this for a Google-OAuth session JWT. */
+  /** Local-dev bypass. Empty once you are signed in with Google. */
   devToken: string;
-  model: string;
+  /**
+   * Deliberate standing override of the preset's model, e.g. "always Haiku".
+   * Empty means "follow whichever preset is selected" — which is the default.
+   * Precedence: explicit per-ask model > this override > preset default.
+   */
+  modelOverride: string;
 }
 
 const DEFAULTS: Settings = {
   apiBase: "http://localhost:8787",
   devToken: "",
-  model: "claude-haiku-4-5",
+  modelOverride: "",
 };
 
 export async function getSettings(): Promise<Settings> {

@@ -4,6 +4,43 @@ const MAX_CHARS = 12_000;
 const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "SVG", "NAV", "FOOTER", "HEADER", "ASIDE"]);
 
 /**
+ * Elements that end a line of prose. Everything else is treated as inline, so
+ * its text flows together with its neighbours.
+ */
+const BLOCK = new Set([
+  "P",
+  "DIV",
+  "SECTION",
+  "ARTICLE",
+  "MAIN",
+  "BLOCKQUOTE",
+  "PRE",
+  "FIGURE",
+  "FIGCAPTION",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "LI",
+  "UL",
+  "OL",
+  "DL",
+  "DT",
+  "DD",
+  "TABLE",
+  "TR",
+  "TD",
+  "TH",
+  "BR",
+  "HR",
+  "ADDRESS",
+  "DETAILS",
+  "SUMMARY",
+]);
+
+/**
  * MathML and SVG are foreign elements, so `tagName` keeps the source casing
  * ("math", "svg") while HTML elements report uppercase ("DIV"). Normalize, or
  * every math and svg check silently fails.
@@ -53,14 +90,25 @@ function collect(node: Node, bounds: Bounds, out: string[], state: { total: numb
   if (state.total > MAX_CHARS) return;
 
   if (node.nodeType === Node.TEXT_NODE) {
-    const raw = node.nodeValue?.trim();
-    if (!raw || raw.length < 2) return;
-    const range = node.ownerDocument!.createRange();
-    range.selectNodeContents(node);
-    const rect = range.getBoundingClientRect();
-    range.detach();
-    if (!inView(rect, bounds)) return;
+    const raw = node.nodeValue;
+    if (!raw) return;
+
+    // Collapse runs of whitespace but DO NOT trim. A text node that is only
+    // whitespace is the separator between two inline elements, and a leading
+    // or trailing space is what keeps "The " + "Shardbearer" apart.
     const text = raw.replace(/\s+/g, " ");
+    if (!text) return;
+
+    // A whitespace-only node has no box, so skip the viewport test for it —
+    // otherwise inline separators would vanish and words would fuse.
+    if (text !== " ") {
+      const range = node.ownerDocument!.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      range.detach();
+      if (!inView(rect, bounds)) return;
+    }
+
     out.push(text);
     state.total += text.length;
     return;
@@ -68,19 +116,25 @@ function collect(node: Node, bounds: Bounds, out: string[], state: { total: numb
 
   if (node.nodeType !== Node.ELEMENT_NODE) return;
   const el = node as Element;
-  if (SKIP.has(tag(el))) return;
+  const name = tag(el);
+  if (SKIP.has(name)) return;
 
   if (isMath(el)) {
     if (!inView(el.getBoundingClientRect(), bounds)) return;
     const text = mathText(el);
     if (text) {
-      out.push(text);
+      // Equations sit inside prose, so keep them spaced from adjacent words.
+      out.push(` ${text} `);
       state.total += text.length;
     }
     return; // atomic: never descend into an equation
   }
 
   for (const child of Array.from(el.childNodes)) collect(child, bounds, out, state);
+
+  // Block elements end a line; without this, "Chapter 3" and the paragraph
+  // after it would fuse into "Chapter 3The morning...".
+  if (BLOCK.has(name)) out.push("\n");
 }
 
 /**
@@ -91,5 +145,14 @@ export function visibleText(doc: Document = document): string {
   const vh = doc.defaultView?.innerHeight ?? 800;
   const out: string[] = [];
   collect(doc.body, { top: -vh, bottom: 2 * vh }, out, { total: 0 });
-  return out.join(" ").slice(0, MAX_CHARS);
+
+  // Concatenated with no separator: the source's own whitespace does the work,
+  // which is what makes drop caps (<span>T</span>he morning) come out intact.
+  return out
+    .join("")
+    .replace(/[ \t]+/g, " ")
+    .replace(/ ?\n ?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, MAX_CHARS);
 }

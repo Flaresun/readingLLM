@@ -64,12 +64,6 @@ export function findModel(id: string): ModelInfo | undefined {
  * Cost in micro-dollars. Because prices are quoted per million tokens,
  * `tokens * pricePerMTok` already lands in micro-dollars.
  */
-export function costMicros(
-  model: ModelInfo,
-  inTokens: number,
-  outTokens: number,
-): number {
-  return Math.round(
-    inTokens * model.inputPricePerMTok + outTokens * model.outputPricePerMTok,
-  );
+export function costMicros(model: ModelInfo, inTokens: number, outTokens: number): number {
+  return Math.round(inTokens * model.inputPricePerMTok + outTokens * model.outputPricePerMTok);
 }

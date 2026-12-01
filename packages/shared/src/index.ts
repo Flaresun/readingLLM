@@ -160,20 +160,16 @@ export type StreamEvent =
 
 /** Side panel -> background, over a long-lived port. */
 export type PanelMessage =
-  | { t: "ask"; question: string; preset: PresetId; model?: string }
-  | { t: "cancel" };
+  { t: "ask"; question: string; preset: PresetId; model?: string } | { t: "cancel" };
 
 /** Background -> side panel, over the same port. */
 export type BackgroundMessage =
-  | StreamEvent
-  | { t: "context"; envelope: ContextEnvelope }
-  | { t: "status"; message: string };
+  StreamEvent | { t: "context"; envelope: ContextEnvelope } | { t: "status"; message: string };
 
 /** Background -> content script, one-shot. */
 export type ContentRequest = { t: "getContext" };
 
 export type ContentResponse =
-  | { ok: true; envelope: ContextEnvelope }
-  | { ok: false; reason: string };
+  { ok: true; envelope: ContextEnvelope } | { ok: false; reason: string };
 
 export const PORT_NAME = "readingllm-panel";

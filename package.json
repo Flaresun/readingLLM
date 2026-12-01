@@ -2,16 +2,27 @@
   "name": "readingllm",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace=apps/extension",
     "dev:server": "npm run dev --workspace=apps/server",
     "build": "npm run build --workspace=packages/shared && npm run build --workspace=apps/extension",
     "typecheck": "tsc -b packages/shared apps/extension apps/server",
-    "test": "npm run test --workspaces --if-present"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test:watch": "vitest"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "@vitest/coverage-v8": "^5.1.2",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

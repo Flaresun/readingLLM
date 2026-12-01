@@ -4,14 +4,19 @@ import {
   PRESETS,
   type BackgroundMessage,
   type ContextEnvelope,
-  type PanelMessage,
   type PresetId,
 } from "@readingllm/shared";
+import { chromeTokenStore, signInWithGoogle, signOut } from "../lib/auth";
 import { getSettings, setSettings, type Settings } from "../lib/settings";
+import { createPortManager, type PortManager } from "./portManager";
 
 interface Turn {
   role: "user" | "assistant";
   text: string;
+}
+
+interface Account {
+  email: string | null;
 }
 
 export function App() {
@@ -27,56 +32,72 @@ export function App() {
   const [preset, setPreset] = useState<PresetId>("quick");
   const [settings, setLocalSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [account, setAccount] = useState<Account | null>(null);
+  const [authBusy, setAuthBusy] = useState(false);
 
-  const port = useRef<chrome.runtime.Port | null>(null);
+  const manager = useRef<PortManager | null>(null);
   const threadEnd = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    void getSettings().then(setLocalSettings);
+    void getSettings().then(async (s) => {
+      setLocalSettings(s);
+      if (s.devToken) return setAccount({ email: "dev token" });
+      const token = await chromeTokenStore.getAccess();
+      if (!token) return;
+      const res = await fetch(`${s.apiBase}/v1/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => null);
+      if (res?.ok) {
+        const me = (await res.json()) as { email: string | null };
+        setAccount({ email: me.email });
+      }
+    });
   }, []);
 
   useEffect(() => {
-    const connection = chrome.runtime.connect({ name: PORT_NAME });
-    port.current = connection;
-
-    connection.onMessage.addListener((event: BackgroundMessage) => {
-      switch (event.t) {
-        case "status":
-          setStatus(event.message);
-          break;
-        case "context":
-          setContext(event.envelope);
-          break;
-        case "thinking":
-          setThinking((prior) => prior + event.text);
-          break;
-        case "delta":
-          setStatus("");
-          setStreaming((prior) => prior + event.text);
-          break;
-        case "usage":
-          setUsage(
-            `${event.inTokens.toLocaleString()} in · ${event.outTokens.toLocaleString()} out · $${(
-              event.costMicros / 1_000_000
-            ).toFixed(4)}`,
-          );
-          break;
-        case "error":
-          setError(event.message);
-          break;
-        case "done":
-          setStreaming((text) => {
-            if (text) setTurns((prior) => [...prior, { role: "assistant", text }]);
-            return "";
-          });
-          setThinking("");
-          setStatus("");
-          setBusy(false);
-          break;
-      }
+    const m = createPortManager({
+      connect: () => chrome.runtime.connect({ name: PORT_NAME }),
+      onReconnect: () => setStatus("Reconnected — the extension had gone to sleep."),
+      onEvent: (event: BackgroundMessage) => {
+        switch (event.t) {
+          case "status":
+            setStatus(event.message);
+            break;
+          case "context":
+            setContext(event.envelope);
+            break;
+          case "thinking":
+            setThinking((prior) => prior + event.text);
+            break;
+          case "delta":
+            setStatus("");
+            setStreaming((prior) => prior + event.text);
+            break;
+          case "usage":
+            setUsage(
+              `${event.inTokens.toLocaleString()} in · ${event.outTokens.toLocaleString()} out · $${(
+                event.costMicros / 1_000_000
+              ).toFixed(4)}`,
+            );
+            break;
+          case "error":
+            setError(event.message);
+            if (event.code === "auth_lost") setAccount(null);
+            break;
+          case "done":
+            setStreaming((text) => {
+              if (text) setTurns((prior) => [...prior, { role: "assistant", text }]);
+              return "";
+            });
+            setThinking("");
+            setStatus("");
+            setBusy(false);
+            break;
+        }
+      },
     });
-
-    return () => connection.disconnect();
+    manager.current = m;
+    return () => m.dispose();
   }, []);
 
   useEffect(() => {
@@ -94,14 +115,40 @@ export function App() {
     setUsage("");
     setBusy(true);
 
-    const message: PanelMessage = { t: "ask", question: text, preset };
-    port.current?.postMessage(message);
+    try {
+      manager.current?.send({ t: "ask", question: text, preset });
+    } catch (err) {
+      setBusy(false);
+      setError(err instanceof Error ? err.message : "Could not reach the extension.");
+    }
   }
 
   async function saveSetting(patch: Partial<Settings>) {
     await setSettings(patch);
     setLocalSettings((prior) => (prior ? { ...prior, ...patch } : prior));
   }
+
+  async function handleSignIn() {
+    if (!settings) return;
+    setAuthBusy(true);
+    setError("");
+    try {
+      const user = await signInWithGoogle(settings.apiBase);
+      setAccount({ email: user.email });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    if (!settings) return;
+    await signOut(settings.apiBase);
+    setAccount(null);
+  }
+
+  const signedIn = account !== null;
 
   return (
     <>
@@ -125,6 +172,18 @@ export function App() {
 
       {showSettings && settings && (
         <div className="settings">
+          <div className="account">
+            {signedIn ? (
+              <>
+                <span className="meta">{account?.email ?? "signed in"}</span>
+                <button onClick={() => void handleSignOut()}>Sign out</button>
+              </>
+            ) : (
+              <button onClick={() => void handleSignIn()} disabled={authBusy}>
+                {authBusy ? "Opening Google…" : "Sign in with Google"}
+              </button>
+            )}
+          </div>
           <label>
             Proxy URL
             <input
@@ -133,25 +192,31 @@ export function App() {
             />
           </label>
           <label>
-            Dev token
+            Dev token (local only — blank to use your Google session)
             <input
               type="password"
               value={settings.devToken}
               onChange={(e) => void saveSetting({ devToken: e.target.value })}
-              placeholder="matches DEV_TOKEN on the Worker"
             />
           </label>
           <label>
-            Model
+            Model override (blank = follow the preset)
             <input
-              value={settings.model}
-              onChange={(e) => void saveSetting({ model: e.target.value })}
+              value={settings.modelOverride}
+              placeholder={PRESETS[preset].defaultModel}
+              onChange={(e) => void saveSetting({ modelOverride: e.target.value })}
             />
           </label>
         </div>
       )}
 
       <div className="thread">
+        {!signedIn && !showSettings && (
+          <div className="meta ctx">
+            Not signed in — open ⚙ to sign in with Google, or paste a dev token.
+          </div>
+        )}
+
         {turns.length === 0 && !streaming && (
           <p className="empty">
             Open a page you're reading, then ask about it — a character you forgot, a step in a

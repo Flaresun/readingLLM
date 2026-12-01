@@ -8,3 +8,6 @@ apps/extension/dist/
 
 # Personal learning notes — kept local
 LEARNING_LOG.md
+
+# Extension signing key — keeps the extension ID stable. Never commit.
+key.pem

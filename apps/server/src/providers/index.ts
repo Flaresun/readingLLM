@@ -18,6 +18,29 @@ export class ProviderError extends Error {
   }
 }
 
+/**
+ * Check we hold a key for this model's provider.
+ *
+ * Call this BEFORE streaming starts. Once `streamSSE` writes its headers the
+ * response is committed to `200 OK` + `text/event-stream`, and a real HTTP
+ * status is no longer available — the failure could only be reported in-band.
+ */
+export function assertProviderKey(model: ModelInfo, keys: ProviderKeys): void {
+  const key = {
+    anthropic: keys.ANTHROPIC_API_KEY,
+    openai: keys.OPENAI_API_KEY,
+    google: keys.GOOGLE_API_KEY,
+  }[model.provider];
+
+  if (!key) {
+    throw new ProviderError(
+      "missing_key",
+      `No API key configured for provider "${model.provider}".`,
+      500,
+    );
+  }
+}
+
 /** Dispatch to the provider that serves this model, normalizing the stream. */
 export function streamForModel(
   model: ModelInfo,

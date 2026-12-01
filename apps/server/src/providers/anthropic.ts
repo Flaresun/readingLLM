@@ -33,7 +33,7 @@ export async function* streamAnthropic(
 
   const stream = client.beta.messages.stream(
     {
-      model: req.model,
+      model: model.id, // the validated registry id, not the raw wire string
       max_tokens: maxTokens,
       ...(req.system ? { system: req.system } : {}),
       messages: req.messages.map((m) => ({ role: m.role, content: m.content })),

@@ -9,8 +9,13 @@ compatibility_flags = ["nodejs_compat"]
 #   JWT_SECRET       — M1, signs session tokens
 #   GOOGLE_CLIENT_ID — M1, audience check on Google access tokens
 
-# M1: uncomment once the database exists (`wrangler d1 create readingllm`)
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "readingllm"
-# database_id = "<id from wrangler d1 create>"
+[[d1_databases]]
+binding = "DB"
+database_name = "readingllm"
+# Local dev works with this placeholder. Before deploying, run
+# `npx wrangler d1 create readingllm` and paste the real id here.
+database_id = "local-placeholder-replace-before-deploy"
+
+# Nightly purge of threads past the retention window.
+[triggers]
+crons = ["17 4 * * *"]
